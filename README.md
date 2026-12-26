@@ -1,7 +1,7 @@
 # Scalable & Highly Available Web Application on AWS
 
-**AWS Certified Solutions Architect – Associate · Graduation Project (Project 1)**
-Author: **AMEER OSAMA ELSAYED** · Date: 26/12/2026 · Region: `us-east-1`
+**AWS Certified Solutions Architect – Associate · Graduation Project (Project 1)**  
+Author: **AMEER OSAMA ELSAYED**    · Date: 26/12/2026 · Region: `us-east-1`
 
 ---
 
@@ -36,6 +36,8 @@ A production-style web application hosted on EC2 instances inside a custom VPC t
 5. The application reads and writes data in **RDS MySQL** (Multi-AZ) in the private DB subnets.
 6. Instances reach the internet for updates only **outbound** through the **NAT Gateway** in their AZ.
 7. Administrators connect to instances with **Systems Manager Session Manager** (no SSH keys, no open port 22).
+
+> **Note on DNS:** the Route 53 alias record points to CloudFront, whose default origin is the ALB. This keeps Route 53 as the DNS entry point and adds edge caching in front of the ALB. The Route 53 health check monitors the site's `/health` path.
 
 ---
 
@@ -152,7 +154,17 @@ Attached to the ALB (regional web ACL) with:
 | Min / Desired / Max | 2 / 2 / 4 |
 | Health check type | ELB, grace period 120 s |
 | Scaling policy | Target tracking: average CPU at 50% |
-| Optional | Step scaling on ALB request count; scheduled scaling for predictable peaks |
+| Step scaling | Policy driven by a CloudWatch alarm on ALB `RequestCountPerTarget`: moderate breach adds 1 instance, large breach adds 2 (example thresholds; tune with load testing). It uses a different metric from the CPU policy, so the two policies do not conflict |
+| Optional | Scheduled scaling for predictable peaks |
+
+### Application Load Balancer listener rules
+
+| Listener | Rule | Action |
+|---|---|---|
+| HTTP : 80 | Default | Redirect to HTTPS : 443 (when an ACM certificate is used) |
+| HTTPS : 443 | Default | Forward to target group `tg-web` (HTTP 80, health check `/health`) |
+
+For a demo without a custom domain, use a single HTTP : 80 listener that forwards to `tg-web`. The target group deregistration delay and the health check thresholds are left at sensible defaults and can be tuned during load testing.
 
 ---
 
@@ -178,7 +190,7 @@ Attached to the ALB (regional web ACL) with:
 3. **IAM:** create an EC2 role with `AmazonSSMManagedInstanceCore` and an instance profile.
 4. **RDS:** create a DB subnet group (private DB subnets), then an RDS MySQL instance with **Multi-AZ**, encryption enabled, no public access, `db-sg`, and the Secrets Manager managed password.
 5. **Launch Template:** Amazon Linux 2023, `t3.micro`, `app-sg`, instance profile, IMDSv2 required, user data from [`scripts/user-data.sh`](scripts/user-data.sh).
-6. **ALB:** internet-facing, public subnets, `alb-sg`; target group on port 80 with health check path `/health`.
+6. **ALB:** internet-facing, public subnets, `alb-sg`; target group on port 80 with health check path `/health`; configure the listener rules from Section 7.
 7. **Auto Scaling Group:** use the launch template, private app subnets, attach the target group, apply the settings in Section 7.
 8. **WAF:** create a web ACL with the rules in Section 6.4 and associate it with the ALB.
 9. **S3 + CloudFront:** private bucket for static files; CloudFront distribution with two origins (S3 through OAC for `/static/*`, ALB for the default behavior).
