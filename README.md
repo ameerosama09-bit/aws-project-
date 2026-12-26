@@ -1,6 +1,6 @@
 # Scalable & Highly Available Web Application on AWS
 
-**AWS Certified Solutions Architect – Associate · Graduation Project (Project 1)**  
+**AWS  Solutions Architect – Associate · Graduation Project (Project 1)**  
 Author: **AMEER OSAMA ELSAYED**    · Date: 26/12/2026 · Region: `us-east-1`
 
 ---
